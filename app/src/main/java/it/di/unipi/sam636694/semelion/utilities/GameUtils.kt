@@ -171,3 +171,37 @@ fun isValidSwap(
     grid: List<CardUIStates>,
     p1Turn: Boolean
 ): Boolean = validateSwap(card1, card2, grid, p1Turn) == SwapValidation.VALID
+
+// Scambia due carte sulla griglia senza side-effect (usato sia dal ViewModel che dall'AI)
+fun List<CardUIStates>.swapCards(id1: String, id2: String): List<CardUIStates> {
+    val idx1 = indexOfFirst { it.name == id1 }
+    val idx2 = indexOfFirst { it.name == id2 }
+    if (idx1 == -1 || idx2 == -1 || idx1 == idx2) return this
+    return toMutableList().apply {
+        val temp = this[idx1]
+        this[idx1] = this[idx2]
+        this[idx2] = temp
+    }
+}
+
+// Shift verticale di una colonna (effetto Donna)
+fun List<CardUIStates>.shiftColumn(direction: (Int, Int) -> Int): List<CardUIStates> {
+    if (size < 28) return this
+    return (0 until 3).fold(this) { acc, i ->
+        acc.swapCards(acc[direction(i, 0)].name, acc[direction(i, 7)].name)
+    }
+}
+
+fun List<CardUIStates>.shiftColumn(col: Int, direction: Direction): List<CardUIStates> =
+    shiftColumn(direction.toFunction(col))
+
+// Shift orizzontale di una riga (effetto Re)
+fun List<CardUIStates>.shiftRow(direction: (Int, Int) -> Int): List<CardUIStates> {
+    if (size < 28) return this
+    return (0 until 6).fold(this) { acc, i ->
+        acc.swapCards(acc[direction(i, 0)].name, acc[direction(i, 1)].name)
+    }
+}
+
+fun List<CardUIStates>.shiftRow(row: Int, direction: Direction): List<CardUIStates> =
+    shiftRow(direction.toFunction(row))

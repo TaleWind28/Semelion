@@ -39,6 +39,9 @@ import it.di.unipi.sam636694.semelion.ui.snackbar.SnackBarEvent
 import it.di.unipi.sam636694.semelion.utilities.SwapValidation
 import it.di.unipi.sam636694.semelion.utilities.findPowerRow
 import it.di.unipi.sam636694.semelion.utilities.getPredominantOrder
+import it.di.unipi.sam636694.semelion.utilities.shiftColumn
+import it.di.unipi.sam636694.semelion.utilities.shiftRow
+import it.di.unipi.sam636694.semelion.utilities.swapCards
 import it.di.unipi.sam636694.semelion.utilities.validateSwap
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -203,13 +206,7 @@ abstract class BaseGameViewModel(
         //aggiorno lo stato
         _uiState.update {
             it.copy(
-                grid = it.grid.map { card ->
-                    when (card.name) {
-                        id1 -> card2.copy()
-                        id2 -> card1.copy()
-                        else -> card.copy()
-                    }
-                },
+                grid = it.grid.swapCards(id1, id2),
                 phase = GamePhase.Validation
             )
         }
@@ -285,13 +282,8 @@ abstract class BaseGameViewModel(
         player.playFile(R.raw.queen)
 
         _uiState.update { state ->
-            //uso una fold per aggiornare consecutivamente lo stato seguendo la direzione scelta dal giocatore
             var modifiedState = state.copy(
-                grid = (0 until 3).fold(state) { acc, i ->
-                    val id1 = findCard(acc.grid[direction(i, 0)].name, state)?.name ?: "none"
-                    val id2 = findCard(acc.grid[direction(i, 7)].name, state)?.name ?: "none"
-                    figureSwap(id1, id2, acc,"Queen'Swipe")
-                }.grid,
+                grid = state.grid.shiftColumn(direction),
                 phase = GamePhase.Validation          // transizione dentro lo stato
             )
             //ricalcolo il colId
@@ -331,11 +323,7 @@ abstract class BaseGameViewModel(
         _uiState.update { state ->
 
             var modifiedState = state.copy(
-                grid = (0 until 6).fold(state) { acc, i ->
-                    val id1 = findCard(acc.grid[direction(i, 0)].name, state)?.name ?: "none"
-                    val id2 = findCard(acc.grid[direction(i, 1)].name, state)?.name ?: "none"
-                    figureSwap(id1, id2, acc,"King's Rule")
-                }.grid,
+                grid = state.grid.shiftRow(direction),
                 phase = GamePhase.Validation,
             )
 
@@ -566,8 +554,7 @@ abstract class BaseGameViewModel(
 
     //swap usato dalle figure per evitare le regole di scambio
     fun figureSwap(id1: String, id2: String, state: GameUIState, type: String): GameUIState {
-        val card1 = findCard(id1, state) ?: return state
-        val card2 = findCard(id2, state) ?: return state
+        if (findCard(id1, state) == null || findCard(id2, state) == null) return state
 
         val relevantCards = listOf(
             Triple(id1,state.grid.indexOfFirst { it.name == id1 }+1, findCard(id1,state)?.isRevealed ?: false),
@@ -575,13 +562,7 @@ abstract class BaseGameViewModel(
         )
 
         val modifiedState = state.copy(
-            grid = state.grid.map { card ->
-                when (card.name) {
-                    id1 -> card2.copy()
-                    id2 -> card1.copy()
-                    else -> card.copy()
-                }
-            },
+            grid = state.grid.swapCards(id1, id2),
         )
 
         val outcome = listOf(
