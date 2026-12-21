@@ -2,7 +2,6 @@ package it.di.unipi.sam636694.semelion.utilities
 
 import android.util.Log
 import it.di.unipi.sam636694.semelion.ui.states.CardUIStates
-import it.di.unipi.sam636694.semelion.ui.states.GameIntent
 //trova le righe potenti
 fun List<CardUIStates>.findPowerRow(): Int{
     val order = this.getPredominantOrder()
@@ -108,3 +107,67 @@ fun List<CardUIStates>.getBonusActions():List<Triple<String,Int,Int>>{
     }
     return triples
 }
+
+enum class SwapValidation {
+    VALID,
+    VIOLATES_POWER_ROW,
+    VIOLATES_POSITION,
+    VIOLATES_FAIRNESS,
+    VIOLATES_ALL
+}
+
+// Applica le regole pure per validare lo scambio di due carte (usabile sia nel ViewModel che nell'AI)
+fun validateSwap(
+    card1: CardUIStates,
+    card2: CardUIStates,
+    grid: List<CardUIStates>,
+    p1Turn: Boolean
+): SwapValidation {
+    val rows = grid.chunked(7)
+    val idx1 = grid.indexOfFirst { it.name == card1.name }
+    val idx2 = grid.indexOfFirst { it.name == card2.name }
+    if (idx1 == -1 || idx2 == -1 || idx1 == idx2) return SwapValidation.VIOLATES_ALL
+
+    val row1 = idx1 / 7
+    val row2 = idx2 / 7
+
+    // Controllo che le carte non appartengano a una riga potente
+    if (rows[row1].findPowerRow() == 1 || rows[row2].findPowerRow() == 1) {
+        return SwapValidation.VIOLATES_POWER_ROW
+    }
+
+    // Controllo che una carta sia in posizione corretta dopo lo scambio
+    fun valueControl(rowId: Int, globalPosition: Int, value: Int): Boolean =
+        value == POSITION_VALUES.first(rowId, globalPosition) ||
+            value == POSITION_VALUES.second(rowId, globalPosition)
+
+    val c2SwapValid = !card2.isRevealed || card2.name.contains("joker") ||
+        valueControl(rowId = row1, globalPosition = idx1, value = card2.value)
+
+    val c1SwapValid = !card1.isRevealed || card1.name.contains("joker") ||
+        valueControl(rowId = row2, globalPosition = idx2, value = card1.value)
+
+    val positionValid = when {
+        !card1.isRevealed && !card2.isRevealed -> true
+        !card1.isRevealed -> c2SwapValid
+        !card2.isRevealed -> c1SwapValid
+        else -> c1SwapValid || c2SwapValid
+    }
+
+    // Controllo che almeno una delle due carte sia nella metà campo del giocatore di turno
+    val fairnessValid = if (p1Turn) (row1 >= 2 || row2 >= 2) else (row1 < 2 || row2 < 2)
+
+    return when {
+        !positionValid && !fairnessValid -> SwapValidation.VIOLATES_ALL
+        !positionValid -> SwapValidation.VIOLATES_POSITION
+        !fairnessValid -> SwapValidation.VIOLATES_FAIRNESS
+        else -> SwapValidation.VALID
+    }
+}
+
+fun isValidSwap(
+    card1: CardUIStates,
+    card2: CardUIStates,
+    grid: List<CardUIStates>,
+    p1Turn: Boolean
+): Boolean = validateSwap(card1, card2, grid, p1Turn) == SwapValidation.VALID

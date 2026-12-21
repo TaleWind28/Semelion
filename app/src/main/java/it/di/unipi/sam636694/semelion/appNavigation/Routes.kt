@@ -11,6 +11,8 @@ sealed interface Route: NavKey {
     @Serializable
     data object ScreenSharingGame: Route
 
+    data object AIGame: Route
+
     @Serializable
     data object Home: Route
 

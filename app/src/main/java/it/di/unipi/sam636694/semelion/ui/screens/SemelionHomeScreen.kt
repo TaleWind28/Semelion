@@ -72,6 +72,7 @@ fun SemelionHome(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         GreetingsBox(
+            onSinglePlayer = destinations["Singleplayer"] ?: {},
             onQuickPlay = destinations["Quick Play"] ?: {},
             onConnections = destinations["Connections"] ?: {},
         )
@@ -90,6 +91,7 @@ fun SemelionHome(
 @Composable
 fun GreetingsBox(
     modifier: Modifier = Modifier,
+    onSinglePlayer: () -> Unit,
     onQuickPlay: () -> Unit,
     onConnections: () -> Unit,
 ) {
@@ -145,7 +147,31 @@ fun GreetingsBox(
                 )
             }
 
-            // Pulsante Quick Play
+            // Pulsante SinglePlayer
+            Button(
+                onClick = onSinglePlayer,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(56.dp),
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary)
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.PlayArrow,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = "SinglePlayer",
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color.White
+                )
+            }
+
+            // Pulsante Connections
             Button(
                 onClick = onConnections,
                 modifier = Modifier

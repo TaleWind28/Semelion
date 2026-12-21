@@ -10,7 +10,6 @@ import androidx.lifecycle.viewModelScope
 import it.di.unipi.sam636694.semelion.utilities.AudioPlayer
 import it.di.unipi.sam636694.semelion.utilities.DELAY_TIME
 import it.di.unipi.sam636694.semelion.utilities.JOLLY_COLOR
-import it.di.unipi.sam636694.semelion.utilities.POSITION_VALUES
 import it.di.unipi.sam636694.semelion.R
 import it.di.unipi.sam636694.semelion.utilities.SEMELION_FIGURES
 import it.di.unipi.sam636694.semelion.utilities.SharedRepository
@@ -37,8 +36,10 @@ import it.di.unipi.sam636694.semelion.ui.states.GameUIState
 import it.di.unipi.sam636694.semelion.utilities.Direction
 import it.di.unipi.sam636694.semelion.ui.snackbar.SnackBarController
 import it.di.unipi.sam636694.semelion.ui.snackbar.SnackBarEvent
+import it.di.unipi.sam636694.semelion.utilities.SwapValidation
 import it.di.unipi.sam636694.semelion.utilities.findPowerRow
 import it.di.unipi.sam636694.semelion.utilities.getPredominantOrder
+import it.di.unipi.sam636694.semelion.utilities.validateSwap
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -377,74 +378,14 @@ abstract class BaseGameViewModel(
     }
 
     //applico le regole per scambiare carte -> queste regole non valgono per le figure
-    fun canSwap(card1: CardUIStates,card2: CardUIStates,state: GameUIState): String?{
-        val row = state.grid.chunked(7)
-        val rows = Pair(row[0] + row[1],row[2] + row[3])
-        //prendo in considerazione le righe delle carte
-        val cardInfos = Pair(
-            state.grid.indexOfFirst { it.name== card1.name }.let{it to it/7},
-            state.grid.indexOfFirst { it.name== card2.name }.let { it to it/7 },
-        )
-        //controllo che almeno una delle due carte sia in pozione corretta dopo lo scambio
-        fun valueControl(rowId:Int,globalPosition:Int,value:Int): Boolean{
-            return when (value) {
-                POSITION_VALUES.first(rowId,globalPosition)-> true
-                POSITION_VALUES.second(rowId,globalPosition) -> true
-                else -> false
-            }
+    fun canSwap(card1: CardUIStates, card2: CardUIStates, state: GameUIState): String? {
+        return when (validateSwap(card1, card2, state.grid, state.p1Turn)) {
+            SwapValidation.VALID -> null
+            SwapValidation.VIOLATES_POWER_ROW -> app.getString(R.string.swapViolatesPowerRow)
+            SwapValidation.VIOLATES_POSITION -> app.getString(R.string.swapViolatesPosition)
+            SwapValidation.VIOLATES_FAIRNESS -> app.getString(R.string.swapViolatesFairness)
+            SwapValidation.VIOLATES_ALL -> app.getString(R.string.swapViolatesAll)
         }
-
-        //controllo che lo scambio avvenga con al più una carta dell'avversario
-        fun fairnessControl(card1: CardUIStates,card2: CardUIStates,playerTurn: Boolean):Boolean{
-            return when{
-                //turno di p2 carte nelle sue righe
-                !playerTurn && rows.first.find { it.name == card1.name } != null && rows.first.find { it.name == card2.name } != null ->  true
-                //turno di p1 con carte solo sue
-                playerTurn && rows.second.find { it.name == card1.name } != null && rows.second.find { it.name == card2.name } != null ->  true
-                //il controllo su second o first è indifferente in quanto avere un null in uno dei find implica la presenza dell'altra carta nelle righe dell'oppo
-                rows.second.find { it.name == card1.name } != null && rows.second.find { it.name == card2.name } == null ->  true
-                rows.second.find { it.name == card1.name } == null && rows.second.find { it.name == card2.name } != null ->  true
-                else -> false
-            }
-        }
-        //messaggio di errore da generare
-        fun errorMessage(positionValid: Boolean,fairness: Boolean):String?{
-            return if (!positionValid && !fairness){
-                app.getString(R.string.swapViolatesAll)
-            }
-            else if (!positionValid){
-                app.getString(R.string.swapViolatesPosition)
-
-            }else if(!fairness) {
-                app.getString(R.string.swapViolatesFairness)
-            }
-            else{
-                null
-            }
-        }
-
-        //controllo che le carte non siano in un ariga potente
-        if (row[cardInfos.first.second].findPowerRow() == 1 || row[cardInfos.second.second].findPowerRow() == 1) {
-            return app.getString(R.string.swapViolatesPowerRow)
-        }
-
-        //controllo se posso scambiare la seconda carta secondo la posizione corretta
-        val c2SwapValid = !card2.isRevealed || card2.name.contains("joker") ||
-                valueControl(rowId= cardInfos.first.second,globalPosition= cardInfos.first.first, value= card2.value)
-
-        //controllo se posso scambiare la prima carta secondo la posizione corretta
-        val c1SwapValid = !card1.isRevealed || card1.name.contains("joker") ||
-                valueControl(rowId= cardInfos.second.second,globalPosition= cardInfos.second.first,value= card1.value)
-
-        //validità globale dello scambio in base alle posizioni
-        val positionValid = when{
-            !card1.isRevealed && !card2.isRevealed -> true
-            !card1.isRevealed -> c2SwapValid
-            !card2.isRevealed -> c1SwapValid
-            else -> c1SwapValid || c2SwapValid
-        }
-        //ritorno il risultato di errorMessage
-        return  errorMessage(positionValid,fairnessControl(card1,card2,state.p1Turn))
     }
 
     //FUNZIONE DI VALIDAZIONE

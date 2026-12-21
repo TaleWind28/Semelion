@@ -64,18 +64,18 @@ class SemelionGameViewModel(
                 super.playerName = userDao.getUserById(userID)?.nickName ?: "Player 1"
                 firstPlayerAvatar = userDao.getUserById(userID)?.avatar
                 secondPlayerAvatar = R.drawable.sora_avatar
-                val suspendedMatch = matchesDao.getSuspendedMatch()
-                if ( suspendedMatch == null) {
+//                val suspendedMatch = matchesDao.getSuspendedMatch()
+//                if (suspendedMatch != null) {
+//                    //altrimenti lo notifico all'utente e attendo
+//                    resumedMatchId = suspendedMatch.matchId
+//                    resumedMatchState = suspendedMatch.gameState
+//                    suspendedFound = true
+//                }
+//                else{
                     //se non esistono inizio una partita normale
                     matchStart(GameModes.ScreenSharing)
                     _uiState.update { it.copy(phase = GamePhase.PlayerTurn) }
-                }
-                else{
-                    //altrimenti lo notifico all'utente e attendo
-                    resumedMatchId = suspendedMatch.matchId
-                    resumedMatchState = suspendedMatch.gameState
-                    suspendedFound = true
-                }
+                //}
             }
         }
     }
@@ -90,10 +90,9 @@ class SemelionGameViewModel(
     fun newMatch(){
         viewModelScope.launch {
             //cancello il match rimasto sospeso se era presente
-            endResumedMatch()
-            matchesDao.update(Matches(matchId = resumedMatchId, GameModes.ScreenSharing,resumedMatchState, isCompleted = true))
+//            endResumedMatch()
+//            matchesDao.update(Matches(matchId = resumedMatchId, GameModes.ScreenSharing,resumedMatchState, isCompleted = true))
             matchStart(GameModes.ScreenSharing)
-
             _uiState.update { it.copy(phase = GamePhase.PlayerTurn) }
         }
     }

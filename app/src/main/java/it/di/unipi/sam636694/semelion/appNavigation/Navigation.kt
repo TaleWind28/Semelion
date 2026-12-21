@@ -28,6 +28,7 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import it.di.unipi.sam636694.semelion.ai.EasyMind
 import it.di.unipi.sam636694.semelion.database.SemelionDB
 import it.di.unipi.sam636694.semelion.ui.screens.MatchStatScreen
 import it.di.unipi.sam636694.semelion.ui.states.GamePhase
@@ -39,6 +40,7 @@ import it.di.unipi.sam636694.semelion.ui.screens.SemelionHome
 import it.di.unipi.sam636694.semelion.ui.screens.SemelionRules
 import it.di.unipi.sam636694.semelion.ui.screens.WelcomeBottomSheet
 import it.di.unipi.sam636694.semelion.utilities.AudioPlayer
+import it.di.unipi.sam636694.semelion.viewModels.gameModels.AiGameViewModel
 import it.di.unipi.sam636694.semelion.viewModels.gameModels.NearbyGameViewModel
 import it.di.unipi.sam636694.semelion.viewModels.utilityModels.LogViewModel
 import it.di.unipi.sam636694.semelion.viewModels.utilityModels.MatchViewModel
@@ -88,6 +90,7 @@ fun SemelionNavigation(snackBarHostState: SnackbarHostState, db: SemelionDB, pla
                 is Route.Home -> NavEntry(key){
                         val destinations =  mapOf(
                             "Quick Play" to {backStack.add(Route.ScreenSharingGame);Unit},
+                            "Singleplayer" to {backStack.add(Route.AIGame);Unit},
                             "Connections" to {backStack.add(Route.SemelionConnections);Unit},
                             "Rules" to {backStack.add(Route.RulesPage);Unit},
                             "Profile" to {backStack.add(Route.ProfilePage);Unit},
@@ -249,6 +252,49 @@ fun SemelionNavigation(snackBarHostState: SnackbarHostState, db: SemelionDB, pla
                             }
                         )
                     }
+                }
+
+                is Route.AIGame -> NavEntry(key){
+                    val viewModel: AiGameViewModel = viewModel(
+                        factory = AiGameViewModel.factory(
+                            mind = EasyMind(),
+                            matchesDao= db.matchesDao(),
+                            participationsDao = db.participationsDao(),
+                            matchStatisticsDao = db.matchStatisticsDao(),
+                            playerStatisticsDao = db.playerStatisticsDao(),
+                            userDao = db.userDao(),
+                            player= player,
+                            userID=userID,
+                            secondPlayerId = "AI",
+                            application = appContext
+                        )
+                    )
+                    val uiState by viewModel.uiState.collectAsState()
+
+                    if (uiState.phase is GamePhase.Loading) {
+                        //Mostro una partita sospesa
+                        Text(text = "Loading..")
+                        //vado in navigationUIApp per visualizzare la schermata di gioco con anche lo schermo delle regole e dei log
+
+                    }
+                    else {
+                        NavigationUIApp(
+                            snackBarHostState = snackBarHostState,
+                            db = db,
+                            viewModel=viewModel,
+                            logViewModel = lvm,
+                            onNavigateBack = {
+                                viewModel.playEndSound()
+                                mvm.retrieveEndGameStatsInfo(viewModel)
+                                compactNavigation(
+                                    backStack,
+                                    Route.MatchStatScreen(Route.AIGame)
+                                )
+                            }
+                        )
+                    }
+
+
                 }
 
                 is Route.MatchStatScreen -> NavEntry(key) {
