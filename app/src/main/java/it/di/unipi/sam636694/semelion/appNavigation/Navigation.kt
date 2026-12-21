@@ -29,6 +29,7 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import it.di.unipi.sam636694.semelion.ai.EasyMind
+import it.di.unipi.sam636694.semelion.ai.RandomMind
 import it.di.unipi.sam636694.semelion.database.SemelionDB
 import it.di.unipi.sam636694.semelion.ui.screens.MatchStatScreen
 import it.di.unipi.sam636694.semelion.ui.states.GamePhase

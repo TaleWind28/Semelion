@@ -67,7 +67,7 @@ class AiGameViewModel (
 //                }
 //                else{
                 //se non esistono inizio una partita normale
-                matchStart(GameModes.ScreenSharing)
+                matchStart(GameModes.AI)
                 _uiState.update { it.copy(phase = if (it.p1Turn) GamePhase.PlayerTurn else GamePhase.WaitingForOpponent) }
                 //}
             }
@@ -97,7 +97,7 @@ class AiGameViewModel (
             }
             snackMessage?.let { SnackBarController.sendEvent(SnackBarEvent(message = it)) }
 
-            delay(800.milliseconds)
+            delay(1000.milliseconds)
             val current = _uiState.value
             val intent = when(figurePhase){
                 is GamePhase.JackMadness -> GameIntent.JackMadness(current.jackSwaps)
@@ -123,7 +123,7 @@ class AiGameViewModel (
         viewModelScope.launch {
             uiState.collectLatest { state ->
                 if (!state.p1Turn && state.phase is GamePhase.WaitingForOpponent && !isResolvingFigure){
-                    delay(800.milliseconds)//aggiustare durata
+                    delay(1000.milliseconds)//aggiustare durata
                     val action = mind.findBestMove(state.grid)
                     super.processIntent(action)
                 }

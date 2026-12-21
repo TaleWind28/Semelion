@@ -99,7 +99,8 @@ data class PlayerStatistics(
 
 enum class GameModes{
     ScreenSharing,
-    NearBy
+    NearBy,
+    AI
 }
 
 
