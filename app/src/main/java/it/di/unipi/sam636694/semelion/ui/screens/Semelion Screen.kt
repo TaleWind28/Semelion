@@ -54,6 +54,7 @@ import it.di.unipi.sam636694.semelion.ui.states.GameUIState
 import it.di.unipi.sam636694.semelion.ui.theme.GreenAccent
 import it.di.unipi.sam636694.semelion.ui.theme.Pergamena
 import it.di.unipi.sam636694.semelion.ui.theme.TextSecondary
+import it.di.unipi.sam636694.semelion.viewModels.gameModels.AiGameViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -139,6 +140,7 @@ fun endMatch(viewModel: BaseGameViewModel){
     when(viewModel){
         is SemelionGameViewModel -> viewModel.matchEnd(GameModes.ScreenSharing, loser = viewModel.userID)
         is NearbyGameViewModel -> viewModel.matchEnd(GameModes.NearBy, loser = viewModel.userID)
+        is AiGameViewModel -> viewModel.matchEnd(GameModes.AI,loser = viewModel.userID)
         else -> {}
     }
 }
@@ -161,6 +163,7 @@ fun Dialogs(state: GameUIState, viewModel: BaseGameViewModel,onBack:()-> Unit) {
             when(viewModel){
                 is NearbyGameViewModel -> viewModel.matchEnd(GameModes.NearBy)
                 is SemelionGameViewModel -> viewModel.matchEnd(GameModes.ScreenSharing)
+                is AiGameViewModel -> viewModel.matchEnd(GameModes.AI)
                 else -> {}
             }
             //victory fanfare ff7 a cappela

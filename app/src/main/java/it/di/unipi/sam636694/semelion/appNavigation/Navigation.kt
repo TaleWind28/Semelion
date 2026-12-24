@@ -2,7 +2,6 @@ package it.di.unipi.sam636694.semelion.appNavigation
 
 import it.di.unipi.sam636694.semelion.ui.screens.SemelionConnectionsScreen
 import android.app.Application
-import android.util.Log
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.BasicAlertDialog
@@ -29,8 +28,9 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import it.di.unipi.sam636694.semelion.ai.EasyMind
+import it.di.unipi.sam636694.semelion.ai.RandomMind
 import it.di.unipi.sam636694.semelion.database.SemelionDB
-import it.di.unipi.sam636694.semelion.ui.screens.DisplayPlayerStats
 import it.di.unipi.sam636694.semelion.ui.screens.MatchStatScreen
 import it.di.unipi.sam636694.semelion.ui.states.GamePhase
 import kotlin.collections.listOf
@@ -41,8 +41,10 @@ import it.di.unipi.sam636694.semelion.ui.screens.SemelionHome
 import it.di.unipi.sam636694.semelion.ui.screens.SemelionRules
 import it.di.unipi.sam636694.semelion.ui.screens.WelcomeBottomSheet
 import it.di.unipi.sam636694.semelion.utilities.AudioPlayer
+import it.di.unipi.sam636694.semelion.viewModels.gameModels.AiGameViewModel
 import it.di.unipi.sam636694.semelion.viewModels.gameModels.NearbyGameViewModel
 import it.di.unipi.sam636694.semelion.viewModels.utilityModels.LogViewModel
+import it.di.unipi.sam636694.semelion.viewModels.utilityModels.MatchViewModel
 import it.di.unipi.sam636694.semelion.viewModels.utilityModels.UserProfileViewModel
 import kotlinx.coroutines.launch
 import kotlin.String
@@ -63,6 +65,15 @@ fun SemelionNavigation(snackBarHostState: SnackbarHostState, db: SemelionDB, pla
             }
         }
     )
+    // aggiunta per correzione bug dopo consegna: -> mvm che consente di visualizzare le stat dei giocartori a fine partita
+    val mvm: MatchViewModel = viewModel(
+        factory = viewModelFactory {
+            initializer {
+                MatchViewModel(appContext)
+            }
+        }
+    )
+
 
     //creo un NavDisplay per consentire la navigazione
     //Mix del tutorial di Philippe Lackner su youtube e android Developer anche se prevalentemente segue il tutorial
@@ -80,6 +91,7 @@ fun SemelionNavigation(snackBarHostState: SnackbarHostState, db: SemelionDB, pla
                 is Route.Home -> NavEntry(key){
                         val destinations =  mapOf(
                             "Quick Play" to {backStack.add(Route.ScreenSharingGame);Unit},
+                            "Singleplayer" to {backStack.add(Route.AIGame);Unit},
                             "Connections" to {backStack.add(Route.SemelionConnections);Unit},
                             "Rules" to {backStack.add(Route.RulesPage);Unit},
                             "Profile" to {backStack.add(Route.ProfilePage);Unit},
@@ -179,9 +191,11 @@ fun SemelionNavigation(snackBarHostState: SnackbarHostState, db: SemelionDB, pla
                             viewModel=viewModel,
                             logViewModel = lvm,
                             onNavigateBack = {
+                                viewModel.playEndSound()
+                                mvm.retrieveEndGameStatsInfo(viewModel)
                                 compactNavigation(
                                     backStack,
-                                    Route.MatchStatScreen(viewModel,Route.ScreenSharingGame)
+                                    Route.MatchStatScreen(Route.ScreenSharingGame)
                                 )
                             }
                         )
@@ -205,76 +219,103 @@ fun SemelionNavigation(snackBarHostState: SnackbarHostState, db: SemelionDB, pla
                             application = LocalContext.current.applicationContext as Application,
                         )
                     )
-                    //schermo per connettersi
-                    SemelionConnectionsScreen(
-                        userId = userID,
-                        db=db,
-                        nvm = nvm,
-                        onGameReady = {
-                            //navigo verso la schermata di gioco
-                            backStack.add(Route.SemelionNearbyGame(nvm))
-                        }
-                    )
 
+                    val connectionState by nvm.connectionManager.connectionState.collectAsState()
+                    val gameState by nvm.uiState.collectAsState()
+
+                    if (
+                        !connectionState.gameStarted &&
+                        (
+                                gameState.grid.isEmpty() ||
+                                (connectionState.connectedEndpointId == null  && connectionState.isHost) ||
+                                (!connectionState.received && !connectionState.isHost)
+                        )
+                    ){
+                        //schermo per connettersi
+                        SemelionConnectionsScreen(
+                            userId = userID,
+                            db=db,
+                            nvm = nvm,
+                        )
+                    }else{
+                        NavigationUIApp(
+                            snackBarHostState = snackBarHostState,
+                            db = db,
+                            viewModel = nvm,
+                            logViewModel = lvm,
+                            onNavigateBack = {
+                                nvm.playEndSound()
+                                mvm.retrieveEndGameStatsInfo(nvm)
+                                compactNavigation(
+                                    backStack,
+                                    Route.MatchStatScreen(Route.SemelionConnections)
+                                )
+                            }
+                        )
+                    }
                 }
 
-                is Route.SemelionNearbyGame -> NavEntry(key) {
-                    //partita di Semelion in NearbyConnections
-                    NavigationUIApp(
-                        snackBarHostState = snackBarHostState,
-                        db = db,
-                        viewModel = key.viewModel,
-                        logViewModel = lvm,
-                        onNavigateBack = {
-                            compactNavigation(
-                                backStack,
-                                Route.MatchStatScreen(key.viewModel, Route.SemelionConnections)
-                            )
-                        }
+                is Route.AIGame -> NavEntry(key){
+                    val viewModel: AiGameViewModel = viewModel(
+                        factory = AiGameViewModel.factory(
+                            mind = EasyMind(),
+                            matchesDao= db.matchesDao(),
+                            participationsDao = db.participationsDao(),
+                            matchStatisticsDao = db.matchStatisticsDao(),
+                            playerStatisticsDao = db.playerStatisticsDao(),
+                            userDao = db.userDao(),
+                            player= player,
+                            userID=userID,
+                            secondPlayerId = "AI",
+                            application = appContext
+                        )
                     )
+                    val uiState by viewModel.uiState.collectAsState()
+
+                    if (uiState.phase is GamePhase.Loading) {
+                        //Mostro una partita sospesa
+                        Text(text = "Loading..")
+                        //vado in navigationUIApp per visualizzare la schermata di gioco con anche lo schermo delle regole e dei log
+
+                    }
+                    else {
+                        NavigationUIApp(
+                            snackBarHostState = snackBarHostState,
+                            db = db,
+                            viewModel=viewModel,
+                            logViewModel = lvm,
+                            onNavigateBack = {
+                                viewModel.playEndSound()
+                                mvm.retrieveEndGameStatsInfo(viewModel)
+                                compactNavigation(
+                                    backStack,
+                                    Route.MatchStatScreen(Route.AIGame)
+                                )
+                            }
+                        )
+                    }
+
+
                 }
 
                 is Route.MatchStatScreen -> NavEntry(key) {
+                    //bug nella consegna, lo schermo non sopravviveva alla rotazione dello schermoù
+                    // -> Ho risolto aggiungendo un viewModel dedicato e togliendo di conseguenza il viewmodel nella route
+                    // Rendendo così Serializable la rotta, inoltre ho spostato la creazione dei "display" per le stat dei giocatori nel vm stesso
+                    val matchStatState = mvm.uiState.collectAsState().value
+                    if (matchStatState.p1Stats == null || matchStatState.p2Stats == null) return@NavEntry
                     //schermo di fine partita con le statistiche dei giocatori
-
-                    val p1Stats = key.viewModel.matchSummary.collectAsState().value.first
-                    val p2Stats = key.viewModel.matchSummary.collectAsState().value.second
-
-                    Log.d("MatchStat", "p1Stats:$p1Stats\np2Stats:$p2Stats")
-
-                    val p2Display = DisplayPlayerStats(
-                        name = key.viewModel.opponentName,
-                        timePlayed = (System.currentTimeMillis() - p1Stats.date).toString(),
-                        figuresRevealed = p2Stats.figureRevealed,
-                        totalMoves = p2Stats.totalActions,
-                        isFirstPlayer = p2Stats.wasFirstPLayer,
-                        avatarRes = key.viewModel.secondPlayerAvatar,
-                        isWinner = p2Stats.winner ?: false
-                    )
-                    val p1Display = DisplayPlayerStats(
-                        name = key.viewModel.playerName,
-                        timePlayed = (System.currentTimeMillis() - p1Stats.date).toString(),
-                        figuresRevealed = p1Stats.figureRevealed,
-                        totalMoves = p1Stats.totalActions,
-                        isFirstPlayer = p1Stats.wasFirstPLayer,
-                        avatarRes = key.viewModel.firstPlayerAvatar,
-                        isWinner = p1Stats.winner ?: false
-                    )
-
-                    key.viewModel.playEndSound()
-
+                    val winner = if (matchStatState.p1Wins) matchStatState.p1Stats else matchStatState.p2Stats
+                    val loser = if (!matchStatState.p1Wins) matchStatState.p1Stats else matchStatState.p2Stats
                     MatchStatScreen(
-                        winnerStats = if (p1Stats.winner == null || p1Stats.winner) p1Display else p2Display,
-                        loserStats = if (p1Stats.winner == null || p1Stats.winner) p2Display else p1Display,
+                        winnerStats = winner,
+                        loserStats = loser,
                         onHome = {
-                            key.viewModel.player.stop()
                             while (backStack.lastOrNull() != Route.Home) {
                                 backStack.removeLastOrNull()
                             }
                         },
                         onNewGame = {
-                            key.viewModel.player.stop()
-                            key.viewModel.setup()
                             compactNavigation(backStack,key.backRoute)
                         }
                     )
@@ -296,3 +337,4 @@ fun compactNavigation(backStack: NavBackStack<NavKey>,route: Route){
     }
     backStack.add(route)
 }
+
