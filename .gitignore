@@ -13,3 +13,10 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# Keystore & credentials
+keystore.properties.txt
+semelion_key.kjs
+*.kjs
+*.jks
+*.keystore

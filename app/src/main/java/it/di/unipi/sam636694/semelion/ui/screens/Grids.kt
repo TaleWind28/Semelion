@@ -8,6 +8,8 @@ import android.graphics.Point
 import android.util.Log
 import android.view.View
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -374,17 +376,35 @@ fun comunicateUnexpectedAction(gamePhase: GamePhase, scope: CoroutineScope,strin
 @Composable
 fun RevealCard(card: CardUIStates, model: BaseGameViewModel, size: Dp){
     AnimatedContent(
-        targetState = card.isRevealed,
+        targetState = card,
         transitionSpec = {
-            (scaleIn(initialScale = 0.75f) + fadeIn(tween(180))) togetherWith
-                    (scaleOut(targetScale = 0.75f) + fadeOut(tween(120)))
+            if (initialState.name != targetState.name) {
+                // Animazione di scambio / movimento carte (Swap / Shift)
+                (scaleIn(
+                    initialScale = 0.5f,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                        stiffness = Spring.StiffnessMediumLow
+                    )
+                ) + fadeIn(tween(250))) togetherWith
+                (scaleOut(
+                    targetScale = 0.5f,
+                    animationSpec = tween(200)
+                ) + fadeOut(tween(200)))
+            } else {
+                // Animazione di scovamento / girata carta (Reveal / Cover)
+                (scaleIn(
+                    initialScale = 0.75f,
+                    animationSpec = tween(220)
+                ) + fadeIn(tween(220))) togetherWith
+                (scaleOut(
+                    targetScale = 0.75f,
+                    animationSpec = tween(150)
+                ) + fadeOut(tween(150)))
+            }
         },
-        label = "card_reveal_${card.name}"
-    ) { isRevealed ->
-        //Se il parametro della lambda non viene usato il compilatore dà errore, che non blocca l'esecuzione però mi dava noia.
-        //ps: la lambda lo richiede per forza però non ha senso aggiungere un parametro a una funzione che prende la classe dalla quale deriva suddetto parametro
-        Log.d("uselessErrorRemover","$isRevealed")
-        FinalCard(card = card, model = model,size=size)
+        label = "card_swap_reveal_${card.name}"
+    ) { currentCard ->
+        FinalCard(card = currentCard, model = model, size = size)
     }
-
 }
