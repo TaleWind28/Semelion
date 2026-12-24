@@ -59,21 +59,40 @@ abstract class AIMind {
         score += aiPowerRows * 2_000
         score -= playerPowerRows * 2_500
 
+        // Conta quante carte numeriche rivelate esistono per ogni seme sul tavolo (senza barare)
+        val revealedSuitCounts = grid
+            .filter { it.isRevealed && !it.name.contains("joker") && it.value in 1..7 }
+            .groupingBy { it.house }
+            .eachCount()
+
         val aiSuits = mutableListOf<String>()
-        for (row in aiRows){
+        for (row in aiRows) {
             if (row.findPowerRow() == 1) continue
-            //ottengo l'ordinamento predominante
+            // ottengo l'ordinamento predominante
             val order = row.getPredominantOrder()
-            //cerco il seme migliore
-            val best = order.maxByOrNull { maxOf(it.second,it.third) }
-            //cerco l'ordinamento migliore del seme scelto
-            val progress = best?.let {maxOf(it.second, it.third)} ?: 0
+            // cerco il seme migliore
+            val best = order.maxByOrNull { maxOf(it.second, it.third) }
+            // cerco l'ordinamento migliore del seme scelto
+            val progress = best?.let { maxOf(it.second, it.third) } ?: 0
+            val dominantSuit = best?.first?.takeIf { it != "None" && progress >= 1 }
 
-            score += progress * progress * 25
-            score += (progress/2) * 35
+            // Inizia una riga con convinzione solo se ci sono almeno 2 carte scoperte di quel seme
+            score += when {
+                progress == 1 -> if ((revealedSuitCounts[dominantSuit] ?: 0) >= 2) 15 else 5
+                progress >= 2 -> (progress * progress * 25) + ((progress / 2) * 35)
+                else -> 0
+            }
 
-            if (best != null && best.first != "None" && progress >= 2) {
-                aiSuits.add(best.first)
+            // Penalità "spazzatura": carte scoperte di seme diverso su una riga già indirizzata
+            if (dominantSuit != null) {
+                val wrongSuitCount = row.count {
+                    it.isRevealed && !it.name.contains("joker") && it.house != dominantSuit
+                }
+                score -= wrongSuitCount * 25
+            }
+
+            if (dominantSuit != null && progress >= 2) {
+                aiSuits.add(dominantSuit)
             }
             // Bonus se la riga contiene un Jolly rivelato
             if (row.any { it.isRevealed && it.name.contains("joker") }) {
@@ -85,23 +104,25 @@ abstract class AIMind {
             score -= 80
         }
 
-        // 5. Difesa / sabotaggio sulle righe dell'utente
+        // 5. Difesa / sabotaggio sulle righe dell'utente (ignora carte singole innocue)
         for (row in playerRows) {
             if (row.findPowerRow() == 1) continue
             val order = row.getPredominantOrder()
             val progress = order.maxOfOrNull { maxOf(it.second, it.third) } ?: 0
 
-            // Ignora l'utente finché non ha almeno 4 carte in ordine (o usa un peso molto basso)
             val dangerWeight = when {
-                progress >= 5 -> 30
-                progress == 4 -> 12
-                else -> 0 // oppure 3..5 se vuoi un minimo di pressione
+                progress >= 6 -> 40
+                progress == 5 -> 35
+                progress == 4 -> 22
+                progress == 3 -> 16
+                progress == 2 -> 10
+                else -> 0
             }
             score -= progress * progress * dangerWeight
         }
 
-        // 6. Penalità per un 7 rivelato in colonna interna (col 1..5 -> trappola)
-        for (i in 0 until 14) {
+        // 6. Penalità per un 7 rivelato in colonna interna (col 1..5 -> trappola su qualsiasi riga)
+        for (i in grid.indices) {
             val card = grid[i]
             val col = i % 7
             if (card.isRevealed && card.value == 7 && col in 1..5) {
@@ -134,29 +155,32 @@ class RandomMind : AIMind(){
 
 class EasyMind : AIMind(){
     override fun findBestMove(grid: List<CardUIStates>): GameIntent {
-        val aiHiddenCount = grid.take(14).count {!it.isRevealed}
-        val revealTreshold = if (aiHiddenCount > 5) 80 else 35
+        val aiHiddenCount = grid.take(14).count { !it.isRevealed }
+        val revealThreshold = if (aiHiddenCount > 5) 60 else 30
 
-        val swaps = validSwaps(grid,includeBlindSwaps = false)
+        val swaps = validSwaps(grid, includeBlindSwaps = false)
         val reveals = validReveals(grid)
         val rankedReveals = reveals.map { rev ->
             val index = grid.indexOfFirst { it.name == rev.cardId }
+            val col = index % 7
             val score = when {
-                index in 0 .. 13 -> 30
+                index in 0..13 && (col == 0 || col == 6) -> 40 // bordi IA: sicuri anche se esce un 7
+                index in 0..13 -> 30
                 else -> 5
             }
-            ScoredMove(rev,score)
+            ScoredMove(rev, score)
         }.shuffled().sortedByDescending { it.score }
-        val rankedSwaps = swaps.map { swap ->
-            ScoredMove(swap, evaluate(grid.swapCards(swap.id1,swap.id2))) }
-            .shuffled().sortedByDescending { it.score }
 
-        val bestSwap = rankedSwaps.firstOrNull()?.score
+        val rankedSwaps = swaps.map { swap ->
+            ScoredMove(swap, evaluate(grid.swapCards(swap.id1, swap.id2)))
+        }.shuffled().sortedByDescending { it.score }
+
+        val bestSwap = rankedSwaps.firstOrNull()
         val currentScore = evaluate(grid)
-        if ((bestSwap == null || revealTreshold + currentScore >= bestSwap) && rankedReveals.isNotEmpty()){
+        if ((bestSwap == null || currentScore + revealThreshold > bestSwap.score) && rankedReveals.isNotEmpty()) {
             return rankedReveals.first().move
         }
-        return rankedSwaps.first().move
+        return bestSwap?.move ?: validSwaps(grid, includeBlindSwaps = true).random()
     }
 
     override fun findBestSwipe(
