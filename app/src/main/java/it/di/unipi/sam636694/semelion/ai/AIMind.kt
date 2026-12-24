@@ -62,8 +62,11 @@ abstract class AIMind {
         val aiSuits = mutableListOf<String>()
         for (row in aiRows){
             if (row.findPowerRow() == 1) continue
+            //ottengo l'ordinamento predominante
             val order = row.getPredominantOrder()
+            //cerco il seme migliore
             val best = order.maxByOrNull { maxOf(it.second,it.third) }
+            //cerco l'ordinamento migliore del seme scelto
             val progress = best?.let {maxOf(it.second, it.third)} ?: 0
 
             score += progress * progress * 25
@@ -88,14 +91,17 @@ abstract class AIMind {
             val order = row.getPredominantOrder()
             val progress = order.maxOfOrNull { maxOf(it.second, it.third) } ?: 0
 
-            // Più aggressivo quando l'utente è a 5 o 6 carte dalla riga potente
-            val dangerWeight = if (progress >= 5) 40 else 22
+            // Ignora l'utente finché non ha almeno 4 carte in ordine (o usa un peso molto basso)
+            val dangerWeight = when {
+                progress >= 5 -> 30
+                progress == 4 -> 12
+                else -> 0 // oppure 3..5 se vuoi un minimo di pressione
+            }
             score -= progress * progress * dangerWeight
-            score -= (progress / 2) * 25
         }
 
         // 6. Penalità per un 7 rivelato in colonna interna (col 1..5 -> trappola)
-        for (i in grid.indices) {
+        for (i in 0 until 14) {
             val card = grid[i]
             val col = i % 7
             if (card.isRevealed && card.value == 7 && col in 1..5) {
@@ -128,6 +134,9 @@ class RandomMind : AIMind(){
 
 class EasyMind : AIMind(){
     override fun findBestMove(grid: List<CardUIStates>): GameIntent {
+        val aiHiddenCount = grid.take(14).count {!it.isRevealed}
+        val revealTreshold = if (aiHiddenCount > 5) 80 else 35
+
         val swaps = validSwaps(grid,includeBlindSwaps = false)
         val reveals = validReveals(grid)
         val rankedReveals = reveals.map { rev ->
@@ -144,7 +153,7 @@ class EasyMind : AIMind(){
 
         val bestSwap = rankedSwaps.firstOrNull()?.score
         val currentScore = evaluate(grid)
-        if ((bestSwap == null || currentScore >= bestSwap) && rankedReveals.isNotEmpty()){
+        if ((bestSwap == null || revealTreshold + currentScore >= bestSwap) && rankedReveals.isNotEmpty()){
             return rankedReveals.first().move
         }
         return rankedSwaps.first().move
