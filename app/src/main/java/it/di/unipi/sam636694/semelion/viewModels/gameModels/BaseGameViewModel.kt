@@ -346,7 +346,7 @@ abstract class BaseGameViewModel(
         state: GameUIState,
         positions: List<Int>
     ): GameUIState {
-        return positions.fold(state.copy(phase = GamePhase.Validation)) { currState, pos ->
+        return positions.fold(state.copy(phase = GamePhase.Validation, lastReplacedCard = null)) { currState, pos ->
             validateState(currState.grid[pos].name,currState)
         }
     }
@@ -387,7 +387,7 @@ abstract class BaseGameViewModel(
         if (card.isRevealed) {
             //controlla se la carta rivelata è una figura
             modifiedState = figureRevealed(cardId, modifiedState)
-            if (modifiedState.lastReplacedCard?.contains("7") == true) return modifiedState
+            if ( card.value >= 8 && modifiedState.lastReplacedCard?.contains("7") == true) return modifiedState
         }
 
 
@@ -535,7 +535,7 @@ abstract class BaseGameViewModel(
         //controllo se il 7 può essere rivelato
         if (position % 7 == 0 || position % 7 == 6) return state
         //il 7 deve essere coperto
-        val revealedCards = state.revealedCards - cardId
+        val revealedCards = state.revealedCards.filter { it != cardId }
         //azioni per log
         val relevantCards = listOf(Triple(cardId,position,true))
         val outcome = listOf(Triple(cardId,position,false))
@@ -600,7 +600,7 @@ abstract class BaseGameViewModel(
                 }
             },
 
-            revealedCards = if (correctCard.value == 7) {
+            revealedCards = if (correctCard.value == 7 && correctCard.name !in state.revealedCards) {
                 state.revealedCards + correctCard.name
             } else state.revealedCards,
             incorrectSevenReveled = false
