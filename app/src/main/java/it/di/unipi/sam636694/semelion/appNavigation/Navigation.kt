@@ -299,7 +299,7 @@ fun SemelionNavigation(snackBarHostState: SnackbarHostState, db: SemelionDB, pla
                 }
 
                 is Route.MatchStatScreen -> NavEntry(key) {
-                    //bug nella consegna, lo schermo non sopravviveva alla rotazione dello schermoù
+                    //bug nella consegna, lo schermo non sopravviveva alla rotazione dello schermo
                     // -> Ho risolto aggiungendo un viewModel dedicato e togliendo di conseguenza il viewmodel nella route
                     // Rendendo così Serializable la rotta, inoltre ho spostato la creazione dei "display" per le stat dei giocatori nel vm stesso
                     val matchStatState = mvm.uiState.collectAsState().value

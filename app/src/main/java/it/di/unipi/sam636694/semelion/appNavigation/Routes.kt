@@ -10,7 +10,7 @@ import kotlinx.serialization.Serializable
 sealed interface Route: NavKey {
     @Serializable
     data object ScreenSharingGame: Route
-
+    @Serializable
     data object AIGame: Route
 
     @Serializable
