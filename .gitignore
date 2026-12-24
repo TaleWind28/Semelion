@@ -20,3 +20,5 @@ semelion_key.kjs
 *.kjs
 *.jks
 *.keystore
+
+deploymentTargetSelector.xml
