@@ -1,6 +1,8 @@
 *.iml
 .gradle
 /local.properties
+/.idea/deploymentTargetSelector.xml
+/.idea/misc.xml
 /.idea/caches
 /.idea/libraries
 /.idea/modules.xml
@@ -21,4 +23,3 @@ semelion_key.kjs
 *.jks
 *.keystore
 
-deploymentTargetSelector.xml
